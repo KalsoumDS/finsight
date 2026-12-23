@@ -1,0 +1,23 @@
+# Streamlit
+.streamlit/
+.agents/
+.claude/
+
+# Python
+__pycache__/
+*.pyc
+venv/
+test_env/
+*.egg-info/
+dist/
+build/
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
