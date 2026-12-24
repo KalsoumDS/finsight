@@ -11,6 +11,8 @@ from plotly.subplots import make_subplots
 import warnings
 warnings.filterwarnings('ignore')
 
+from theme_kit import inject as inject_theme, hero, mascot_html, brand
+
 # Page config
 st.set_page_config(
     page_title="FinSight | Plateforme quantitative",
@@ -295,6 +297,9 @@ h1 {
 </style>
 """, unsafe_allow_html=True)
 
+# Thème unifié "or & crème" — injecté après le CSS embarqué pour primer.
+inject_theme()
+
 # Import core modules
 from core.data import MarketDataLoader, ASSET_UNIVERSE, STRESS_SCENARIOS
 from core.risk import RiskEngine
@@ -496,29 +501,20 @@ def plot_corr_matrix(corr: pd.DataFrame) -> go.Figure:
 
 # ── Main Application ──────────────────────────────────────────────────────────
 def main():
-    # Header
-    col1, col2 = st.columns([3, 1])
-    with col1:
-        st.markdown("""
-        # FinSight
-        ### Analyse quantitative des risques et recherche d’alpha
-        """)
-        st.caption("Données de marché réelles · VaR historique, paramétrique et Monte-Carlo · test de Kupiec · signaux par apprentissage automatique avec validation glissante · simulation avec coûts de transaction")
-    with col2:
-        st.markdown("""
-        <div style='text-align: right; padding-top: 1rem;'>
-            <a href='https://github.com/KalsoumDS/finsight' target='_blank' style='text-decoration: none;'>
-                <span style='background: #f1f5f9; padding: 0.5rem 1rem; border-radius: 8px; font-weight: 600; color: #475569;'>
-                    Code source
-                </span>
-            </a>
-        </div>
-        """, unsafe_allow_html=True)
-    
+    # Header hero
+    st.markdown(hero(
+        kicker="RISQUE QUANTITATIF · ALPHA",
+        title="FinSight — analyse quantitative des <span>risques</span> et recherche d’alpha",
+        subtitle='Données de marché réelles · VaR historique, paramétrique et Monte-Carlo · test de Kupiec · signaux ML avec validation glissante · <a href="https://github.com/KalsoumDS/finsight" target="_blank" style="color:#F3E2C5;font-weight:700;">Code source</a>',
+        mascot=mascot_html("chart", "Je surveille vos risques"),
+        highlight="risques",
+    ), unsafe_allow_html=True)
+
     st.divider()
 
     # ── Sidebar Configuration ─────────────────────────────────────────────────
     with st.sidebar:
+        st.markdown(brand("FinSight", "Risk & Alpha", "VaR · GARCH · Backtest · ML"), unsafe_allow_html=True)
         st.markdown("## Configuration")
         
         st.markdown("### Univers d’actifs")
