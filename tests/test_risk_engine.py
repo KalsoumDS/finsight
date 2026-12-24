@@ -7,19 +7,9 @@ without requiring live market data (uses synthetic return series).
 from __future__ import annotations
 
 import numpy as np
+import pandas as pd
 import pytest
 from core.risk import RiskEngine
-
-
-@pytest.fixture
-def engine() -> RiskEngine:
-    """Create a RiskEngine with reproducible synthetic returns."""
-    rng = np.random.default_rng(seed=42)
-    returns = pd.Series(rng.normal(loc=0.0005, scale=0.015, size=500))
-    return RiskEngine(returns=returns)
-
-
-import pandas as pd  # noqa: E402
 
 
 @pytest.fixture
@@ -29,70 +19,97 @@ def normal_returns() -> pd.Series:
 
 
 @pytest.fixture
-def risk_engine(normal_returns) -> RiskEngine:
-    return RiskEngine(returns=normal_returns)
+def risk_engine() -> RiskEngine:
+    return RiskEngine(confidence=0.95, horizon=1)
 
 
 class TestVaRProperties:
     """Mathematical properties that must hold for any valid VaR implementation."""
 
-    def test_var99_greater_than_var95(self, risk_engine):
-        """VaR at 99% confidence must be strictly greater than at 95%."""
-        var_95 = risk_engine.historical_var(confidence=0.95)
-        var_99 = risk_engine.historical_var(confidence=0.99)
+    def test_var99_greater_than_var95(self, normal_returns):
+        """VaR at 99% confidence must be >= VaR at 95% (deeper tail)."""
+        engine_95 = RiskEngine(confidence=0.95)
+        engine_99 = RiskEngine(confidence=0.99)
+        var_95 = engine_95.var_historical(normal_returns)["var_abs"]
+        var_99 = engine_99.var_historical(normal_returns)["var_abs"]
         assert var_99 >= var_95, (
-            f"VaR 99% ({var_99:.4f}) must be >= VaR 95% ({var_95:.4f})"
+            f"VaR 99% ({var_99:.2f}) must be >= VaR 95% ({var_95:.2f})"
         )
 
-    def test_var_positive(self, risk_engine):
-        """VaR (loss expressed as positive value) must be positive for a volatile series."""
-        var = risk_engine.historical_var(confidence=0.95)
-        assert var > 0, "Historical VaR should be strictly positive for a volatile return series"
+    def test_var_positive(self, risk_engine, normal_returns):
+        """VaR (loss as positive absolute value) must be positive."""
+        result = risk_engine.var_historical(normal_returns)
+        assert result["var_abs"] > 0, "Historical VaR should be positive"
+        assert result["var_pct"] < 0, "var_pct is a return quantile, must be negative"
 
-    def test_cvar_greater_than_var(self, risk_engine):
-        """CVaR (Expected Shortfall) must always be >= VaR at the same confidence level."""
-        var = risk_engine.historical_var(confidence=0.95)
-        cvar = risk_engine.cvar(confidence=0.95)
-        assert cvar >= var, (
-            f"CVaR ({cvar:.4f}) must be >= VaR ({var:.4f}) by definition of Expected Shortfall"
+    def test_cvar_greater_than_var(self, risk_engine, normal_returns):
+        """CVaR (Expected Shortfall) must be at least as severe as VaR."""
+        result = risk_engine.var_historical(normal_returns)
+        assert result["cvar_pct"] <= result["var_pct"], (
+            f"CVaR ({result['cvar_pct']:.4f}) must be <= VaR ({result['var_pct']:.4f})"
         )
+        assert result["cvar_abs"] >= result["var_abs"]
 
-    def test_parametric_var_confidence_monotonicity(self, risk_engine):
+    def test_parametric_var_confidence_monotonicity(self, normal_returns):
         """Parametric VaR must be monotonically increasing with confidence level."""
         levels = [0.90, 0.95, 0.99]
-        vars_ = [risk_engine.parametric_var(confidence=c) for c in levels]
+        vars_ = [
+            RiskEngine(confidence=c).var_parametric(normal_returns)["var_abs"]
+            for c in levels
+        ]
         for i in range(len(vars_) - 1):
             assert vars_[i] <= vars_[i + 1], (
                 f"Parametric VaR must increase with confidence: "
-                f"VaR({levels[i]}) = {vars_[i]:.4f}, VaR({levels[i+1]}) = {vars_[i+1]:.4f}"
+                f"VaR({levels[i]}) = {vars_[i]:.2f}, VaR({levels[i+1]}) = {vars_[i+1]:.2f}"
             )
 
-    def test_monte_carlo_var_shape(self, risk_engine):
-        """Monte Carlo VaR must return a finite positive float."""
-        var = risk_engine.monte_carlo_var(confidence=0.95, n_simulations=5000)
-        assert var > 0
-        assert np.isfinite(var)
+    def test_monte_carlo_var_shape(self, risk_engine, normal_returns):
+        """Monte Carlo VaR must return a finite positive absolute value."""
+        result = risk_engine.var_monte_carlo(
+            normal_returns, portfolio_value=100_000, n_simulations=2000
+        )
+        assert result["var_abs"] > 0
+        assert np.isfinite(result["var_abs"])
+        assert result["n_simulations"] == 2000
 
-    def test_kupiec_pof_returns_dict(self, risk_engine):
-        """Kupiec POF test must return a dict with 'passed' and 'p_value' keys."""
-        result = risk_engine.kupiec_pof_test(confidence=0.95)
+    def test_backtest_var_returns_dict(self, risk_engine, normal_returns):
+        """VaR backtest must return violation statistics and a p-value."""
+        result = risk_engine.backtest_var(normal_returns, window=100)
         assert isinstance(result, dict)
-        assert "passed" in result
-        assert "p_value" in result
-        assert 0.0 <= result["p_value"] <= 1.0
+        assert "n_violations" in result
+        assert "n_total" in result
+        assert "kupiec_pvalue" in result
+        assert 0.0 <= result["kupiec_pvalue"] <= 1.0
+        assert result["n_total"] > 0
 
     def test_stress_test_returns_dict(self, risk_engine):
-        """Stress test must return a non-empty dict with scenario names as keys."""
-        result = risk_engine.stress_test()
+        """Stress test must return a dict with scenario metrics."""
+        rng = np.random.default_rng(7)
+        stress_returns = pd.DataFrame(
+            rng.normal(-0.02, 0.03, size=(60, 3)),
+            columns=["AAPL", "MSFT", "GOOGL"],
+        )
+        weights = np.array([0.4, 0.35, 0.25])
+        result = risk_engine.stress_test(
+            stress_returns, weights, portfolio_value=100_000, scenario_name="Crash"
+        )
         assert isinstance(result, dict)
-        assert len(result) > 0
+        assert result["scenario"] == "Crash"
+        assert "total_return_pct" in result
+        assert "max_drawdown_pct" in result
+        assert result["n_days"] == 60
+
+    def test_invalid_confidence_rejected(self):
+        """Confidence outside (0, 1) must raise an assertion error."""
+        with pytest.raises(AssertionError):
+            RiskEngine(confidence=1.5)
 
 
 class TestComponentVaR:
     """Component VaR tests for multi-asset portfolios."""
 
-    def test_component_var_sum_equals_portfolio_var(self):
-        """Sum of component VaR must equal total portfolio VaR (up to floating point tolerance)."""
+    def test_component_var_covers_all_assets(self, risk_engine):
+        """Component VaR must return one row per asset."""
         rng = np.random.default_rng(42)
         returns = pd.DataFrame({
             "AAPL": rng.normal(0.001, 0.015, 252),
@@ -100,7 +117,19 @@ class TestComponentVaR:
             "GOOGL": rng.normal(0.0008, 0.018, 252),
         })
         weights = np.array([0.4, 0.35, 0.25])
-        _engine = RiskEngine(returns=returns["AAPL"])  # placeholder; adjust if multi-asset
-        # This test validates the interface contract
-        assert isinstance(weights.sum(), float)
-        assert abs(weights.sum() - 1.0) < 1e-9
+        df = risk_engine.component_var(returns, weights)
+        assert list(df.index) == ["AAPL", "MSFT", "GOOGL"]
+        assert "component_var_abs" in df.columns
+        assert "beta" in df.columns
+
+    def test_portfolio_var_multi_asset(self, risk_engine):
+        """Portfolio VaR must accept a returns DataFrame and weights."""
+        rng = np.random.default_rng(42)
+        returns = pd.DataFrame({
+            "AAPL": rng.normal(0.001, 0.015, 252),
+            "MSFT": rng.normal(0.001, 0.012, 252),
+        })
+        weights = np.array([0.6, 0.4])
+        result = risk_engine.portfolio_var(returns, weights)
+        assert "var_abs" in result
+        assert result["var_abs"] > 0
