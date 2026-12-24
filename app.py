@@ -854,12 +854,16 @@ def main():
                         except Exception as e:
                             st.error(f"Erreur d’entraînement : {str(e)}")
                     else:
-                        model = LSTMSignalGenerator(
-                            forward_horizon=fwd_horizon,
-                            threshold=threshold,
-                            n_epochs=30,
-                            sequence_length=20,
-                        )
+                        try:
+                            model = LSTMSignalGenerator(
+                                forward_horizon=fwd_horizon,
+                                threshold=threshold,
+                                n_epochs=30,
+                                sequence_length=20,
+                            )
+                        except ImportError as e:
+                            st.warning(f"LSTM indisponible : {e}. Utilisez XGBoost ou réinstallez torch.")
+                            model = None
                         progress_bar = st.progress(0)
                         loss_ph = st.empty()
 
@@ -869,18 +873,19 @@ def main():
                                 f"Époque {epoch}/{total} — Perte : `{loss:.4f}` — Exactitude de validation : `{val_acc*100:.1f}%`"
                             )
 
-                        try:
-                            results = model.fit(features_df, ret_ml, progress_callback=callback)
-                            st.session_state.ml_xgb = model
-                            st.session_state.features = features_df
-                            st.success(
-                                f"LSTM entraîné — "
-                                f"Exactitude : {results['accuracy']*100:.1f}% | "
-                                f"F1 macro : {results['f1_macro']:.3f} | "
-                                f"Meilleure exactitude de validation : {results['best_val_accuracy']*100:.1f}%"
-                            )
-                        except Exception as e:
-                            st.error(f"Erreur d’entraînement : {str(e)}")
+                        if model is not None:
+                            try:
+                                results = model.fit(features_df, ret_ml, progress_callback=callback)
+                                st.session_state.ml_xgb = model
+                                st.session_state.features = features_df
+                                st.success(
+                                    f"LSTM entraîné — "
+                                    f"Exactitude : {results['accuracy']*100:.1f}% | "
+                                    f"F1 macro : {results['f1_macro']:.3f} | "
+                                    f"Meilleure exactitude de validation : {results['best_val_accuracy']*100:.1f}%"
+                                )
+                            except Exception as e:
+                                st.error(f"Erreur d’entraînement : {str(e)}")
 
             ml_model = st.session_state.ml_xgb
             if ml_model and hasattr(ml_model, 'results_') and ml_model.results_:

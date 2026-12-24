@@ -11,9 +11,15 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-import torch
-import torch.nn as nn
-from torch.utils.data import DataLoader, TensorDataset
+
+try:
+    import torch
+    import torch.nn as nn
+    from torch.utils.data import DataLoader, TensorDataset
+    TORCH_AVAILABLE = True
+except ImportError:
+    TORCH_AVAILABLE = False
+
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import (
     accuracy_score, f1_score, precision_score,
@@ -208,7 +214,10 @@ class XGBoostSignalGenerator:
         return signals
 
 
-class LSTMSignalModel(nn.Module):
+_LSTMBase = nn.Module if TORCH_AVAILABLE else object
+
+
+class LSTMSignalModel(_LSTMBase):
     def __init__(
         self,
         input_size: int,
@@ -217,6 +226,8 @@ class LSTMSignalModel(nn.Module):
         n_classes: int = 3,
         dropout: float = 0.3,
     ):
+        if not TORCH_AVAILABLE:
+            raise ImportError("PyTorch est requis pour le modèle LSTM (pip install torch)")
         super().__init__()
         self.lstm = nn.LSTM(
             input_size=input_size,
@@ -263,6 +274,8 @@ class LSTMSignalGenerator:
         self.lr = lr
         self.forward_horizon = forward_horizon
         self.threshold = threshold
+        if not TORCH_AVAILABLE:
+            raise ImportError("PyTorch est requis pour le modèle LSTM (pip install torch)")
         self.device = device or ("cuda" if torch.cuda.is_available() else "cpu")
         self.model: Optional[LSTMSignalModel] = None
         self.scaler = StandardScaler()
