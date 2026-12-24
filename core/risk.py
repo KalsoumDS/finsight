@@ -11,7 +11,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 from scipy import stats
-from typing import Dict, List, Tuple, Optional
+from typing import Dict
 
 
 class RiskEngine:
@@ -247,7 +247,7 @@ class RiskEngine:
         # Adjust window if we don't have enough data
         if len(returns) <= window:
             window = max(10, len(returns) // 2)
-        
+
         # If after adjustment we still don't have enough data
         if len(returns) <= window:
             return {
@@ -272,7 +272,7 @@ class RiskEngine:
         violations = np.array(violations)
         n_violations = int(violations.sum())
         n_total = len(violations)
-        
+
         # Handle division by zero
         if n_total == 0:
             violation_rate = 0.0

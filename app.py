@@ -7,11 +7,28 @@ import numpy as np
 import pandas as pd
 import plotly.graph_objects as go
 import plotly.express as px
-from plotly.subplots import make_subplots
 import warnings
-warnings.filterwarnings('ignore')
 
 from theme_kit import inject as inject_theme, hero, mascot_html, brand
+
+# Import core modules
+from core.data import MarketDataLoader, ASSET_UNIVERSE, STRESS_SCENARIOS
+from core.risk import RiskEngine
+from core.backtest import BacktestEngine
+try:
+    from core.garch import GARCHModel
+except ImportError:
+    GARCHModel = None
+
+# Try to import ML modules with graceful fallback
+try:
+    from core.ml_signals import XGBoostSignalGenerator, LSTMSignalGenerator
+    ML_AVAILABLE = True
+except Exception as e:
+    print(f"ML modules not available: {e}")
+    ML_AVAILABLE = False
+
+warnings.filterwarnings('ignore')
 
 # Page config
 st.set_page_config(
@@ -300,23 +317,6 @@ h1 {
 # Thème unifié "or & crème" — injecté après le CSS embarqué pour primer.
 inject_theme()
 
-# Import core modules
-from core.data import MarketDataLoader, ASSET_UNIVERSE, STRESS_SCENARIOS
-from core.risk import RiskEngine
-from core.backtest import BacktestEngine
-try:
-    from core.garch import GARCHModel
-except ImportError:
-    GARCHModel = None
-
-# Try to import ML modules with graceful fallback
-try:
-    from core.ml_signals import XGBoostSignalGenerator, LSTMSignalGenerator
-    ML_AVAILABLE = True
-except Exception as e:
-    print(f"ML modules not available: {e}")
-    ML_AVAILABLE = False
-
 # ── Session State Initialization ──────────────────────────────────────────────
 def init_session_state():
     defaults = {
@@ -516,7 +516,7 @@ def main():
     with st.sidebar:
         st.markdown(brand("FinSight", "Risk & Alpha", "VaR · GARCH · Backtest · ML"), unsafe_allow_html=True)
         st.markdown("## Configuration")
-        
+
         st.markdown("### Univers d’actifs")
         category = st.selectbox("Catégorie d’actifs", list(ASSET_UNIVERSE.keys()), index=0)
         available = ASSET_UNIVERSE[category]
@@ -536,7 +536,7 @@ def main():
 
         st.markdown("### Portefeuille")
         portfolio_value = st.number_input("Valeur du portefeuille ($)", 10_000, 50_000_000, 100_000, 10_000)
-        equal_weight = st.checkbox("Pondération égale", value=True)
+        _equal_weight = st.checkbox("Pondération égale", value=True)
 
         st.markdown("### Paramètres de risque")
         confidence = st.slider("Niveau de confiance de la VaR", 0.90, 0.99, 0.95, 0.01)
@@ -613,7 +613,7 @@ def main():
         st.plotly_chart(plot_prices(prices), use_container_width=True)
 
         port_stats = loader.get_portfolio_stats(prices, weights)
-        
+
         st.markdown('<div class="section-header">Indicateurs du portefeuille</div>', unsafe_allow_html=True)
         metric_cols = st.columns(4)
         with metric_cols[0]:
@@ -643,7 +643,7 @@ def main():
         risk = RiskEngine(confidence=confidence, horizon=horizon)
 
         compute_risk = st.button("Calculer les indicateurs de risque", type="primary")
-        
+
         if compute_risk or st.session_state.risk_results:
             if compute_risk:
                 with st.spinner("Calcul des indicateurs de risque…"):
@@ -659,7 +659,7 @@ def main():
                         "backtest_var": backtest_var,
                         "comparison": risk.compare_methods(ret_primary, portfolio_value, n_mc)
                     }
-            
+
             r = st.session_state.risk_results
             hist, param, mc = r["hist"], r["param"], r["mc"]
 

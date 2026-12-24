@@ -3,9 +3,6 @@ import sys
 sys.path.insert(0, '/Users/macbook/Desktop/CV_Portfolio/finsight')
 
 import numpy as np
-import pandas as pd
-import xgboost as xgb
-from sklearn.preprocessing import StandardScaler
 from core.data import MarketDataLoader
 from core.ml_signals import make_labels, XGBoostSignalGenerator
 

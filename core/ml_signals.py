@@ -124,11 +124,11 @@ class XGBoostSignalGenerator:
                 raise ValueError("XGBoostSignalGenerator.fit requires a Series or single-column DataFrame for returns")
         labels = make_labels(returns, self.forward_horizon, self.threshold)
         common_idx = features.index.intersection(labels.dropna().index)
-        
+
         # Validate we have enough data
         if len(common_idx) < 50:
             raise ValueError(f"Pas assez de données valides : {len(common_idx)} échantillons, il en faut au moins 50. Essayez une période plus longue.")
-            
+
         X = features.loc[common_idx].to_numpy(dtype=np.float64)
         y = labels.loc[common_idx].to_numpy(dtype=np.int64)
         self.feature_names = list(features.columns)

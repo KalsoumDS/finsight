@@ -1,7 +1,6 @@
 
 """Test the exact flow of XGBoostSignalGenerator.fit()"""
 import numpy as np
-import pandas as pd
 import xgboost as xgb
 from sklearn.preprocessing import StandardScaler
 from sklearn.model_selection import TimeSeriesSplit
@@ -35,7 +34,7 @@ def test_fit():
     # Extract numpy arrays, explicitly cast dtype to avoid any issues!
     X = features.loc[common_idx].to_numpy(dtype=np.float64)
     y = labels.loc[common_idx].to_numpy(dtype=np.int64)
-    feature_names = list(features.columns)
+    _feature_names = list(features.columns)
     print(f" Labels created, X shape {X.shape}, y shape {y.shape}")
 
     splits = walk_forward_split(len(X), n_splits=2)

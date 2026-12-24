@@ -1,7 +1,6 @@
 
 from core.data import MarketDataLoader
 from core.ml_signals import make_labels
-import pandas as pd
 import numpy as np
 
 loader = MarketDataLoader()
@@ -25,8 +24,8 @@ print("y_int dtype", y_int.dtype)
 print("y_int unique", np.unique(y_int))
 
 # Now let's try to train a minimal XGBoost directly here!
-import xgboost as xgb
-from sklearn.preprocessing import StandardScaler
+import xgboost as xgb  # noqa: E402
+from sklearn.preprocessing import StandardScaler  # noqa: E402
 
 scaler = StandardScaler()
 X_scaled = scaler.fit_transform(X)

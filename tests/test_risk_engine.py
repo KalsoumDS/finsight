@@ -19,7 +19,7 @@ def engine() -> RiskEngine:
     return RiskEngine(returns=returns)
 
 
-import pandas as pd
+import pandas as pd  # noqa: E402
 
 
 @pytest.fixture
@@ -100,7 +100,7 @@ class TestComponentVaR:
             "GOOGL": rng.normal(0.0008, 0.018, 252),
         })
         weights = np.array([0.4, 0.35, 0.25])
-        engine = RiskEngine(returns=returns["AAPL"])  # placeholder; adjust if multi-asset
+        _engine = RiskEngine(returns=returns["AAPL"])  # placeholder; adjust if multi-asset
         # This test validates the interface contract
         assert isinstance(weights.sum(), float)
         assert abs(weights.sum() - 1.0) < 1e-9

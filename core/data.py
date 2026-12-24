@@ -8,8 +8,8 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 import yfinance as yf
-from typing import List, Dict, Optional, Tuple
-from datetime import datetime, timedelta
+from typing import List, Dict, Tuple
+from datetime import datetime
 
 
 # ── Univers d'actifs disponibles ─────────────────────────────────────────────

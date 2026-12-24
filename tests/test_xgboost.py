@@ -5,7 +5,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 from core.data import MarketDataLoader
 from core.ml_signals import XGBoostSignalGenerator
-import numpy as np
 
 print("Testing XGBoost pipeline...")
 
@@ -22,7 +21,7 @@ print("Features computed:", features.shape)
 print("Features columns:", list(features.columns))
 
 # Test make_labels
-from core.ml_signals import make_labels
+from core.ml_signals import make_labels  # noqa: E402
 labels = make_labels(returns.iloc[:,0], 5, 0.005)
 print("Labels created:", labels.shape)
 print("Label value counts:\n", labels.value_counts())

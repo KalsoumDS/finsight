@@ -1,7 +1,6 @@
 
 from core.data import MarketDataLoader
 import numpy as np
-import pandas as pd
 
 loader = MarketDataLoader()
 prices = loader.get_prices(["AAPL"], start="2020-01-01")["AAPL"]
@@ -24,7 +23,7 @@ print(features.describe().loc[["min", "max"]])
 print("\nAny NaN or inf in all features?", features.isna().any().any() or (features == np.inf).any().any() or (features == -np.inf).any().any())
 
 # Let's also get the common_idx data!
-from core.ml_signals import make_labels
+from core.ml_signals import make_labels  # noqa: E402
 labels = make_labels(returns, 5, 0.005)
 common_idx = features.index.intersection(labels.dropna().index)
 X = features.loc[common_idx].values

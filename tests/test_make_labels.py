@@ -1,6 +1,5 @@
 
 import numpy as np
-import pandas as pd
 from core.data import MarketDataLoader
 from core.ml_signals import make_labels
 
